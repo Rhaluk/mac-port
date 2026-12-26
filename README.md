@@ -102,6 +102,10 @@ Add `--demo` to try it without any AI tool.
 
 On macOS the panel stays anchored under the menu bar tree, so it cannot be dragged elsewhere.
 
+**Moving the icon:** hold Command and drag the tree anywhere in the menu bar; macOS remembers the place for the next
+launch. If macOS parks it where it cannot be seen (under the notch on a crowded bar), the app moves it once to the
+free end of the bar.
+
 The bar changes colour at 75% and again at 90%.
 Claude is checked every 5 minutes, Codex every 2 and the others every 10 to 30. The first Claude reading can take half a minute.
 

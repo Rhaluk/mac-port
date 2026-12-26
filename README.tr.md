@@ -101,6 +101,10 @@ AI aracı olmadan denemek için `--demo` ekle.
 
 macOS'ta panel menü çubuğundaki ağacın altında sabit durur, başka yere sürüklenemez.
 
+**İkonu taşımak:** ⌘ (Command) tuşunu basılı tutup ağacı menü çubuğunda istediğin yere sürükle; macOS bu yeri bir
+sonraki açılış için hatırlar. macOS onu görünmeyen bir yere koyarsa (kalabalık çubukta çentiğin altı), uygulama ikonu
+bir kez çubuğun boş ucuna taşır.
+
 Çubuğun rengi %75'te ve %90'da değişir.
 Claude 5, Codex 2, diğerleri 10-30 dakikada bir sorgulanır. İlk Claude verisi yarım dakika sürebilir.
 

@@ -130,6 +130,7 @@ class App:
             # does the work, because calling Tk from an AppKit callback inside Tcl's event
             # loop breaks _tkinter's saved thread state and aborts the process.
             self.root.after(50, self._poll_popup)
+            self.root.after(1500, self._place_icon)
         self.tick()
 
     # ---- settings and menu ----
@@ -175,6 +176,20 @@ class App:
     def _icon_clicked(self):
         """The menu bar icon was left-clicked (pure Python: no Tk calls in AppKit callbacks)."""
         self._pending_toggle = True
+
+    def _place_icon(self):
+        """Keep the tree reachable: macOS 26 may drop a new item under the notch.
+
+        The icon keeps whatever place the user gives it with a Command-drag; this only steps in
+        when the first placement is almost entirely hidden.
+        """
+        if not self.menu_bar:
+            return
+        fraction = self.menu_bar.visible_fraction()
+        if fraction is None:
+            self.root.after(500, self._place_icon)      # not laid out yet
+        elif fraction < 0.25:
+            self.menu_bar.move_to_right_end()
 
     def _icon_right_clicked(self):
         self._pending_bar_menu = True

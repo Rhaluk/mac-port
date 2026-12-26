@@ -33,16 +33,10 @@ class MenuBar:
         from AppKit import (NSApplication, NSApplicationActivationPolicyAccessory, NSEventMaskLeftMouseUp,
                             NSEventMaskRightMouseUp, NSEventTypeRightMouseDown, NSEventTypeRightMouseUp,
                             NSStatusBar, NSVariableStatusItemLength)
-        from Foundation import NSData, NSObject, NSUserDefaults
+        from Foundation import NSData, NSObject
 
         app = NSApplication.sharedApplication()
         app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)   # menu bar app: no Dock icon
-        # macOS 26 parks a new item at the left end of the status area, which is under the notch on
-        # many MacBooks. Claim the right end once; after that a Command-drag by the user is kept.
-        defaults = NSUserDefaults.standardUserDefaults()
-        key = "NSStatusItem Preferred Position " + self.NAME
-        if defaults.objectForKey_(key) is None:
-            defaults.setInteger_forKey_(0, key)
 
         class Target(NSObject):
             def click_(self, sender):
@@ -57,12 +51,70 @@ class MenuBar:
         target.open_menu = menu
         self._target = target                     # NSStatusBarButton does not keep its target alive
         self._item = NSStatusBar.systemStatusBar().statusItemWithLength_(NSVariableStatusItemLength)
-        self._item.setAutosaveName_(self.NAME)    # a stable identity for System Settings and the layout
+        # A stable identity, so macOS remembers where the user dragged the icon with Command.
+        self._item.setAutosaveName_(self.NAME)
         self._item.setVisible_(True)
         button = self._item.button()
         button.setImage_(self._image(icon))
         button.setToolTip_("Limitdrasil")
         button.setTarget_(target)
+        button.setAction_("click:")
+        button.sendActionOn_(NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp)
+        self._button = button
+
+    def visible_fraction(self):
+        """How much of the icon sits in the drawn part of the menu bar, away from the notch.
+
+        None when the item has not been laid out yet (or has no window).
+        """
+        from AppKit import NSScreen
+        screen = NSScreen.mainScreen()
+        window = self._button.window()
+        if screen is None or window is None:
+            return None
+        rect = window.convertRectToScreen_(self._button.bounds())
+        x, y, width, height = rect.origin.x, rect.origin.y, rect.size.width, rect.size.height
+        if width <= 0 or height <= 0:
+            return None
+
+        def overlap(area):
+            ax, ay = area.origin.x, area.origin.y
+            aw, ah = area.size.width, area.size.height
+            dx = min(x + width, ax + aw) - max(x, ax)
+            dy = min(y + height, ay + ah) - max(y, ay)
+            return max(0.0, dx) * max(0.0, dy)
+
+        left, right = screen.auxiliaryTopLeftArea(), screen.auxiliaryTopRightArea()
+        if left.size.width > 0 or right.size.width > 0:
+            seen = overlap(left) + overlap(right)          # the strip the notch does not cover
+        else:
+            # No notch: the menu bar is the strip above the visible frame.
+            frame, visible = screen.frame(), screen.visibleFrame()
+            bar_top = frame.origin.y + frame.size.height
+            bottom = visible.origin.y + visible.size.height
+            dx = min(x + width, frame.size.width) - max(x, 0.0)
+            dy = min(y + height, bar_top) - max(y, bottom)
+            seen = max(0.0, dx) * max(0.0, dy)
+        return min(1.0, seen / (width * height))
+
+    def move_to_right_end(self):
+        """Ask macOS for the free end of the menu bar and rebuild the item there.
+
+        Only used when the first placement lands under the notch (macOS 26 parks new items at the
+        left end of the status area). A Command-drag by the user always wins after that.
+        """
+        from AppKit import (NSStatusBar, NSVariableStatusItemLength, NSEventMaskLeftMouseUp,
+                            NSEventMaskRightMouseUp)
+        from Foundation import NSUserDefaults
+        NSUserDefaults.standardUserDefaults().setInteger_forKey_(0, "NSStatusItem Preferred Position " + self.NAME)
+        NSStatusBar.systemStatusBar().removeStatusItem_(self._item)
+        self._item = NSStatusBar.systemStatusBar().statusItemWithLength_(NSVariableStatusItemLength)
+        self._item.setAutosaveName_(self.NAME)
+        self._item.setVisible_(True)
+        button = self._item.button()
+        button.setImage_(self._button.image())
+        button.setToolTip_("Limitdrasil")
+        button.setTarget_(self._target)
         button.setAction_("click:")
         button.sendActionOn_(NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp)
         self._button = button
